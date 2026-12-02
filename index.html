@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central de Reclamos · Municipalidad de La Ciudad</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<style>
+:root{
+  --gold:#F5C200;--green:#45C98A;--ink:#121212;--bg:#f4f4f0;--line:#e3e3dc;--muted:#6b6b64;--card:#fff;
+  --recibido:#9aa0a6;--encurso:#F5C200;--resuelto:#45C98A;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit}
+
+/* ---------- top bar ---------- */
+header.top{background:var(--ink);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:1000}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--gold) 0 50%,var(--green) 50% 100%);display:grid;place-items:center;color:#111;font-weight:900;font-size:13px}
+.brand small{display:block;font-weight:400;color:#aaa;font-size:12px}
+.tabs{margin-left:auto;display:flex;background:#262626;border-radius:999px;padding:4px;gap:2px}
+.tab{border:0;background:transparent;color:#cfcfcf;padding:9px 18px;border-radius:999px;font-weight:600;position:relative;transition:background .2s,color .2s}
+.tab.active{background:var(--gold);color:#111}
+.tab .badge{position:absolute;top:-4px;right:-2px;background:#e5484d;color:#fff;border-radius:999px;font-size:10px;padding:2px 6px;display:none}
+.tab .badge.on{display:block;animation:pulse 1.4s infinite}
+.view{display:none}.view.active{display:block}
+
+/* ---------- chat view ---------- */
+.chatwrap{max-width:1180px;margin:0 auto;padding:24px 20px 40px;display:grid;grid-template-columns:400px 1fr;gap:28px;align-items:start}
+.phone{width:100%;max-width:390px;height:780px;max-height:calc(100vh - 110px);min-height:600px;border-radius:40px;background:#0d0d0d;padding:10px;box-shadow:0 20px 50px rgba(0,0,0,.25),inset 0 0 0 2px #333;margin:0 auto;position:sticky;top:84px}
+.screen{border-radius:31px;overflow:hidden;height:100%;display:flex;flex-direction:column;background:#efeae2;position:relative}
+.wa-head{background:#008069;color:#fff;display:flex;align-items:center;gap:10px;padding:14px 12px 10px}
+.wa-head .back{font-size:20px;opacity:.9}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--gold);display:grid;place-items:center;color:#111;font-weight:900;font-size:12px;flex:none}
+.wa-head .who{line-height:1.2;flex:1;min-width:0}
+.wa-head .who b{display:flex;align-items:center;gap:4px;font-size:15px}
+.wa-head .who .vf{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#25d366;color:#fff;font-size:10px}
+.wa-head .who span{font-size:12px;opacity:.85}
+.wa-head .icons{display:flex;gap:16px;font-size:16px;opacity:.9}
+.msgs{flex:1;overflow-y:auto;padding:10px 10px 6px;scroll-behavior:smooth;
+  background-color:#efeae2;
+  background-image:radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px),radial-gradient(rgba(0,0,0,.03) 1px,transparent 1px);
+  background-size:22px 22px,22px 22px;background-position:0 0,11px 11px}
+.row{display:flex;margin:2px 0}
+.row.me{justify-content:flex-end}
+.b{max-width:84%;padding:6px 8px 4px;border-radius:9px;font-size:14px;line-height:1.38;position:relative;box-shadow:0 1px .5px rgba(0,0,0,.13);white-space:pre-wrap;word-wrap:break-word;animation:pop .28s cubic-bezier(.2,.9,.3,1.2)}
+.b.bot{background:#fff;border-top-left-radius:2px}
+.b.me{background:#d9fdd3;border-top-right-radius:2px}
+.b .meta{font-size:10.5px;color:#667781;text-align:right;margin-top:3px;display:flex;justify-content:flex-end;align-items:center;gap:6px;white-space:nowrap}
+.ticks{color:#8696a0}.ticks.read{color:#53bdeb}
+.cost{font-size:9.5px;padding:1px 6px;border-radius:999px;font-weight:700;letter-spacing:.2px}
+.cost.service{background:#e8f1ff;color:#2457b8}
+.cost.utility{background:#fff3cc;color:#7a5c00}
+.hidecost .cost{display:none}
+.listbtn{border-top:1px solid #e9edef;margin:7px -8px -2px;padding:9px 8px 5px;text-align:center;color:#008069;font-weight:600;cursor:pointer;white-space:normal}
+.listbtn.used{color:#9aa;cursor:default}
+.tpl-h{font-weight:700;margin-bottom:4px}
+.tpl-f{font-size:12px;color:#8696a0;margin-top:6px;white-space:normal}
+.sep{text-align:center;margin:12px 0 8px;animation:pop .3s}
+.sep span{background:#fff;padding:5px 12px;border-radius:8px;font-size:12px;color:#54656f;box-shadow:0 1px .5px rgba(0,0,0,.13)}
+.sep.info span{background:#fff8d6;color:#6b5600}
+.media{position:relative;margin:-2px -4px 2px;border-radius:6px;overflow:hidden;width:230px;max-width:100%}
+.media img{display:block;width:100%;height:auto}
+.media .play{position:absolute;inset:0;display:grid;place-items:center}
+.media .play i{width:48px;height:48px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center;color:#fff;font-style:normal;font-size:20px;padding-left:3px}
+.media .dur{position:absolute;left:6px;bottom:6px;color:#fff;font-size:11px;background:rgba(0,0,0,.45);padding:1px 6px;border-radius:6px}
+.media .up{position:absolute;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center;transition:opacity .4s}
+.media .up.done{opacity:0;pointer-events:none}
+.spinner{width:36px;height:36px;border-radius:50%;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .8s linear infinite}
+.locname{font-size:13px;padding:4px 2px 0}
+.locname small{display:block;color:#667781}
+.typing{display:inline-flex;gap:4px;padding:10px 12px;background:#fff;border-radius:9px;border-top-left-radius:2px;box-shadow:0 1px .5px rgba(0,0,0,.13);animation:pop .2s}
+.typing i{width:7px;height:7px;border-radius:50%;background:#9aa;animation:bounce 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.composer{background:#f0f2f5;padding:8px 8px 12px;border-top:1px solid #e2e2e2}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;min-height:32px}
+.chip{border:1px solid #c9e7d6;background:#fff;border-radius:999px;padding:7px 12px;font-size:13px;color:#075e54;font-weight:600;transition:transform .12s,background .2s;animation:pop .25s}
+.chip:hover{background:#e7f8ee}
+.chip:active{transform:scale(.96)}
+.chip.sim{border-color:#f1d77a;color:#6b5600;background:#fffaf0}
+.chip.sim:hover{background:#fff3cc}
+.chip:disabled{opacity:.45;cursor:default}
+.chip.done{border-color:#ddd;color:#999}
+.inputrow{display:flex;gap:6px;align-items:center}
+.inputrow input{flex:1;border:0;border-radius:999px;padding:11px 14px;background:#fff;outline:none}
+.send{width:42px;height:42px;border-radius:50%;border:0;background:#00a884;color:#fff;font-size:17px;display:grid;place-items:center;flex:none}
+.sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
+.sheet-bg.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.9,.3,1);z-index:6;padding:8px 0 14px}
+.sheet.on{transform:translateY(0)}
+.sheet .grab{width:38px;height:4px;border-radius:4px;background:#ccc;margin:4px auto 10px}
+.sheet h4{margin:0 16px 8px;font-size:15px}
+.sheet .opt{display:flex;align-items:center;gap:12px;padding:12px 16px;border:0;background:none;width:100%;text-align:left;font-size:14.5px;border-top:1px solid #f1f1f1}
+.sheet .opt:hover{background:#f6f6f6}
+.sheet .opt .rad{width:18px;height:18px;border-radius:50%;border:2px solid #8696a0;margin-left:auto}
+.sheet .opt .ic{width:26px;text-align:center;font-size:18px}
+
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h3{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+.card h3 .tag{font-size:11px;font-weight:600;background:#f0f0ea;color:#555;padding:2px 8px;border-radius:999px}
+.intro p{margin:0;color:#444;line-height:1.5}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:8px;border-radius:10px;transition:background .3s;color:#888}
+.steps li .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;background:#eee;color:#888;transition:all .3s}
+.steps li b{display:block;color:#666;font-size:13.5px}
+.steps li small{display:block;font-size:12.5px;line-height:1.4;margin-top:2px}
+.steps li.done .n{background:var(--green);color:#fff}
+.steps li.done b{color:#333}
+.steps li.now{background:#fffbe8}
+.steps li.now .n{background:var(--gold);color:#111;box-shadow:0 0 0 4px rgba(245,194,0,.25)}
+.steps li.now b{color:#111}
+.steps li.now small{color:#555}
+.log{background:#111;color:#cfe;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;border-radius:10px;padding:10px 12px;height:210px;overflow-y:auto;line-height:1.55}
+.log div{animation:fadein .3s}
+.log .t{color:#666}
+.log .k{color:var(--gold)}
+.log .ok{color:var(--green)}
+.log .dim{color:#888}
+.costgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.costgrid div{background:#fafaf7;border:1px solid var(--line);border-radius:10px;padding:10px}
+.costgrid small{display:block;color:var(--muted);font-size:11.5px}
+.costgrid b{font-size:18px}
+.costnote{font-size:12px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.switch{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#555;margin-left:auto;font-weight:400;cursor:pointer}
+
+/* ---------- panel view ---------- */
+.panel{display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 62px)}
+.filters{background:#fff;border-right:1px solid var(--line);padding:18px 16px;display:flex;flex-direction:column;gap:18px}
+.filters h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.ck{display:flex;align-items:center;gap:8px;padding:5px 2px;cursor:pointer;font-size:13.5px}
+.ck input{accent-color:#111}
+.ck .dot{width:10px;height:10px;border-radius:50%}
+.ck .cnt{margin-left:auto;color:var(--muted);font-size:12px}
+.fsel,.fin{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.main{padding:18px 20px 30px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;position:relative;overflow:hidden}
+.kpi small{color:var(--muted);font-size:12px}
+.kpi b{display:block;font-size:26px;margin-top:2px}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,#ccc)}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.toolbar label{font-size:13px;color:#444;display:flex;align-items:center;gap:6px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font-weight:600;font-size:13px;transition:background .2s}
+.btn:hover{background:#f6f6f1}
+.btn.on{background:#111;color:#fff;border-color:#111}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#111}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}
+.toolbar .sp{flex:1}
+.mapbox{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#e9e9e2}
+#map{height:440px}
+.maplegend{position:absolute;left:10px;bottom:10px;z-index:500;background:rgba(255,255,255,.95);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:3px}
+.maplegend span{display:flex;align-items:center;gap:6px}
+.maplegend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.maplegend .ring{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid}
+.mapfallback{height:440px;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
+.pin{width:20px;height:20px;border-radius:50%;background:var(--c);border:4px solid var(--e);box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.pin.nuevo{animation:pinpulse 1.3s infinite}
+.leaflet-popup-content{font-size:13px;line-height:1.45;margin:10px 12px}
+.pp b{font-size:14px}
+.pp .btn{margin-top:6px;padding:5px 10px}
+.list{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.ghead{display:flex;align-items:center;gap:10px;margin:14px 0 4px;font-weight:700;font-size:13.5px}
+.ghead .bar{flex:1;height:6px;border-radius:6px;background:#ecece6;overflow:hidden;max-width:260px}
+.ghead .bar i{display:block;height:100%;background:var(--c,#111)}
+.ghead .gc{color:var(--muted);font-weight:500}
+.item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 14px 11px 18px;display:grid;grid-template-columns:1fr auto;gap:4px 14px;cursor:pointer;position:relative;transition:box-shadow .2s,transform .15s;overflow:hidden}
+.item:hover{box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.item::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.item.nuevo{animation:flash 1.6s ease 3;border-color:var(--gold)}
+.item .t1{font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item .t2{color:#555;font-size:13px}
+.item .t3{color:var(--muted);font-size:12px;display:flex;gap:10px;flex-wrap:wrap}
+.item .right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;justify-content:center}
+.est{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:#f1f1ec}
+.est::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--e)}
+.mini{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:#f1f1ec;color:#444}
+.mini.caso{background:#111;color:var(--gold)}
+.mini.new{background:var(--gold);color:#111}
+.dups{background:#fff8e0;border:1px solid #f2dc8a;border-radius:12px;padding:12px 14px}
+.dups h4{margin:0 0 8px;font-size:14px}
+.dup{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px dashed #ecd78a;flex-wrap:wrap}
+.dup:first-of-type{border-top:0}
+.dup .codes{font-size:12.5px;color:#555;flex:1;min-width:200px}
+.empty{color:var(--muted);text-align:center;padding:30px}
+
+.drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .25s;z-index:1500}
+.drawer-bg.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100%;background:#fff;z-index:1600;transform:translateX(105%);transition:transform .3s cubic-bezier(.2,.9,.3,1);display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.15)}
+.drawer.on{transform:translateX(0)}
+.dh{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.dh b{font-size:17px}
+.dh .x{margin-left:auto;border:0;background:#f1f1ec;width:32px;height:32px;border-radius:50%;font-size:16px}
+.db{padding:16px 18px;overflow-y:auto;flex:1}
+.db h5{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.db h5:first-child{margin-top:0}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:13.5px}
+.kv span{color:var(--muted)}
+.desc{background:#f7f7f3;border-radius:10px;padding:10px 12px;line-height:1.5}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.th{width:96px;height:72px;border-radius:8px;overflow:hidden;position:relative;cursor:pointer;border:1px solid var(--line)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th .pl{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:18px;background:rgba(0,0,0,.25)}
+.hist{list-style:none;margin:0;padding:0;border-left:2px solid var(--line);margin-left:6px}
+.hist li{position:relative;padding:0 0 12px 16px;font-size:13px}
+.hist li::before{content:"";position:absolute;left:-7px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--e,#ccc);border:2px solid #fff}
+.hist li small{display:block;color:var(--muted)}
+.nota{background:#fffbe8;border:1px solid #f3e3a1;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:6px}
+.nota small{display:block;color:var(--muted);font-size:11px}
+textarea.fin{min-height:60px;resize:vertical}
+.df{padding:14px 18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;background:#fafaf7}
+.df .r{display:flex;gap:8px}
+.df .r select{flex:1}
+.casonote{font-size:12.5px;color:#6b5600;background:#fff3cc;border-radius:8px;padding:7px 10px}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:2000;display:none;place-items:center;padding:20px}
+.lightbox.on{display:grid}
+.lightbox .lbin{position:relative;max-width:640px;width:100%}
+.lightbox img{width:100%;border-radius:10px;display:block}
+.lightbox p{color:#ddd;text-align:center;font-size:13px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);background:#111;color:#fff;padding:12px 18px;border-radius:12px;font-size:13.5px;opacity:0;transition:all .3s;z-index:3000;max-width:90%;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast b{color:var(--gold)}
+
+footer.sig{background:var(--ink);padding:22px 10px;text-align:center}
+footer.sig img{height:34px;width:auto;display:inline-block}
+
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+@keyframes pinpulse{0%{box-shadow:0 0 0 0 rgba(245,194,0,.8)}100%{box-shadow:0 0 0 16px rgba(245,194,0,0)}}
+@keyframes flash{0%,100%{background:#fff}50%{background:#fff6cc}}
+
+@media (max-width:960px){
+  .chatwrap{grid-template-columns:1fr}
+  .phone{position:relative;top:0}
+  .panel{grid-template-columns:1fr}
+  .filters{border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:520px){
+  header.top{padding:10px 12px}
+  .tabs{margin-left:0;width:100%}
+  .tab{flex:1;padding:9px 8px;font-size:13px}
+  .chatwrap{padding:14px 10px 30px}
+  .phone{border-radius:30px;padding:7px;height:720px}
+  .screen{border-radius:24px}
+  .main{padding:14px 12px}
+  #map,.mapfallback{height:360px}
+  .costgrid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo">25</div>
+    <div>Central de Reclamos<small>Municipalidad de La Ciudad · demo interactiva</small></div>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="chat">💬 Conversación WhatsApp</button>
+    <button class="tab" data-tab="panel">🗺️ Panel municipal<span class="badge" id="tabBadge">1 nuevo</span></button>
+  </nav>
+</header>
+
+<!-- ================= CHAT ================= -->
+<section class="view active" id="view-chat">
+  <div class="chatwrap">
+    <div class="phone">
+      <div class="screen" id="screen">
+        <div class="wa-head">
+          <span class="back">←</span>
+          <div class="avatar">25M</div>
+          <div class="who"><b>Reclamos 25 de Mayo <span class="vf">✓</span></b><span id="waStatus">Cuenta de empresa</span></div>
+          <div class="icons"><span>⋮</span></div>
+        </div>
+        <div class="msgs" id="msgs"></div>
+        <div class="composer">
+          <div class="chips" id="chips"></div>
+          <form class="inputrow" id="form" autocomplete="off">
+            <input id="inp" placeholder="Mensaje">
+            <button class="send" type="submit" aria-label="Enviar">➤</button>
+          </form>
+        </div>
+        <div class="sheet-bg" id="sheetBg"></div>
+        <div class="sheet" id="sheet"><div class="grab"></div><h4 id="sheetTitle"></h4><div id="sheetOpts"></div></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="card intro">
+        <h3>Cómo usar la demo</h3>
+        <p>Tocá las opciones que aparecen arriba del teclado del teléfono (o escribí vos). El bot guía al vecino, junta texto, fotos, video y ubicación, y entrega un código. Las opciones en amarillo simulan lo que hace el municipio desde el panel. El reclamo que crees aparece en la pestaña <b>Panel municipal</b>, y si le cambiás el estado desde ahí, el aviso llega a este chat.</p>
+      </div>
+
+      <div class="card">
+        <h3>Paso a paso</h3>
+        <ol class="steps" id="steps">
+          <li><span class="n">1</span><div><b>Bienvenida y categoría</b><small>Un solo mensaje con aviso de datos personales (Ley 25.326) y lista de categorías de obras públicas.</small></div></li>
+          <li><span class="n">2</span><div><b>Subcategoría</b><small>Otra lista corta: pérdida, desborde, bache, etc.</small></div></li>
+          <li><span class="n">3</span><div><b>Descripción, fotos y video</b><small>El bot no responde a cada archivo, solo los acumula. Menos mensajes, menos costo.</small></div></li>
+          <li><span class="n">4</span><div><b>Ubicación</b><small>Ubicación nativa de WhatsApp: llegan latitud y longitud exactas.</small></div></li>
+          <li><span class="n">5</span><div><b>Código de reclamo</b><small>Formato 25M-00000-XX. El sufijo evita consultar reclamos ajenos probando números.</small></div></li>
+          <li><span class="n">6</span><div><b>Consulta por código</b><small>El vecino escribe el código cuando quiera y recibe el estado.</small></div></li>
+          <li><span class="n">7</span><div><b>Avisos de estado</b><small>Plantilla utility aprobada por Meta: funciona aunque hayan pasado más de 24 horas.</small></div></li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h3>Lo que pasa en el servidor <span class="tag">CI4 + MariaDB · sin ffmpeg</span></h3>
+        <div class="log" id="log"></div>
+      </div>
+
+      <div class="card">
+        <h3>Costo de mensajes del bot
+          <label class="switch"><input type="checkbox" id="costToggle" checked> ver etiquetas en el chat</label>
+        </h3>
+        <div class="costgrid">
+          <div><small>Service × USD 0,0260</small><b id="cS">0</b></div>
+          <div><small>Utility × USD 0,0299</small><b id="cU">0</b></div>
+          <div><small>Total de este reclamo</small><b id="cT">USD 0,00</b></div>
+        </div>
+        <p class="costnote">Tarifas Meta para Argentina desde el 1/10/2026, por mensaje entregado. Los mensajes que envía el vecino no se cobran. Valores de referencia, Meta los actualiza según su calendario.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PANEL ================= -->
+<section class="view" id="view-panel">
+  <div class="panel">
+    <aside class="filters">
+      <div>
+        <h4>Buscar</h4>
+        <input class="fin" id="fq" placeholder="Código o texto">
+      </div>
+      <div><h4>Categoría</h4><div id="fCats"></div></div>
+      <div><h4>Estado</h4><div id="fEst"></div></div>
+      <div>
+        <h4>Barrio</h4>
+        <select class="fsel" id="fBarrio"><option value="">Todos</option></select>
+      </div>
+      <div>
+        <h4>Período</h4>
+        <select class="fsel" id="fDias">
+          <option value="7">Últimos 7 días</option>
+          <option value="30" selected>Últimos 30 días</option>
+          <option value="90">Últimos 90 días</option>
+          <option value="0">Todo</option>
+        </select>
+      </div>
+      <div>
+        <label class="ck"><input type="checkbox" id="fMedia"> Solo con fotos o video</label>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="kpis">
+        <div class="kpi" style="--c:var(--recibido)"><small>Recibidos</small><b id="kR">0</b></div>
+        <div class="kpi" style="--c:var(--encurso)"><small>En curso</small><b id="kE">0</b></div>
+        <div class="kpi" style="--c:var(--resuelto)"><small>Resueltos</small><b id="kO">0</b></div>
+        <div class="kpi" style="--c:#e5484d"><small>Posibles duplicados</small><b id="kD">0</b></div>
+      </div>
+
+      <div class="toolbar">
+        <label>Agrupar por
+          <select class="fsel" id="groupBy" style="width:auto">
+            <option value="">Sin agrupar</option>
+            <option value="cat">Categoría</option>
+            <option value="estado">Estado</option>
+            <option value="barrio">Barrio</option>
+            <option value="cuadrilla">Cuadrilla</option>
+            <option value="caso">Caso</option>
+          </select>
+        </label>
+        <button class="btn" id="btnNear">📍 Detectar cercanos (120 m)</button>
+        <span class="sp"></span>
+        <span id="countLbl" style="color:var(--muted);font-size:13px"></span>
+        <button class="btn" id="btnCsv">⬇ Exportar a Excel</button>
+      </div>
+
+      <div class="mapbox">
+        <div id="map"></div>
+        <div class="maplegend" id="legend"></div>
+      </div>
+
+      <div class="list" id="list"></div>
+    </div>
+  </div>
+</section>
+
+<div class="drawer-bg" id="drawerBg"></div>
+<aside class="drawer" id="drawer"></aside>
+<div class="lightbox" id="lightbox"><div class="lbin"><img id="lbImg" alt=""><p id="lbTxt"></p></div></div>
+<div class="toast" id="toast"></div>
+
+<footer class="sig">
+  <a href="https://jeanphillippe.com" target="_blank" rel="noopener"><img src="https://jeanphillippe.com/madeby-light.png" alt="Hecho en La Pampa por Jean Phillippe Studio"></a>
+</footer>
+
+<script>
+/* =========================================================
+   Datos base
+   ========================================================= */
+const CATS = {
+  agua:      {n:'Agua',      ic:'💧', c:'#2b8ce6', subs:['Pérdida en vereda o calle','Sin agua','Baja presión','Agua turbia']},
+  cloacas:   {n:'Cloacas',   ic:'🚽', c:'#8b5e3c', subs:['Desborde','Obstrucción','Olor','Tapa rota o faltante']},
+  calles:    {n:'Calles',    ic:'🚧', c:'#f08c00', subs:['Bache','Calle de tierra en mal estado','Zanjeo o desagüe pluvial']},
+  alumbrado: {n:'Alumbrado', ic:'💡', c:'#c9a000', subs:['Lámpara apagada','Poste dañado']},
+  otro:      {n:'Otro',      ic:'📝', c:'#8a8a8a', subs:['Otro']}
+};
+const ESTADOS = {
+  recibido:{n:'Recibido', c:'#9aa0a6', ic:'⚪'},
+  encurso: {n:'En curso', c:'#F5C200', ic:'🟡'},
+  resuelto:{n:'Resuelto', c:'#45C98A', ic:'🟢'}
+};
+const CUADRILLA = {agua:'Cuadrilla Agua', cloacas:'Cuadrilla Cloacas', calles:'Cuadrilla Vial', alumbrado:'Cuadrilla Alumbrado', otro:'Mesa de entrada'};
+const BARRIOS = ['Centro','Barrio Norte','Barrio Sur','Barrio Este','Barrio Oeste'];
+const CENTER = [-37.7695,-67.7160];
+const RATE = {service:0.026, utility:0.0299};
+const DESCS = {
+  'Pérdida en vereda o calle':['Sale agua de la vereda desde ayer, ya corre por la cuneta.','Pérdida grande frente a la casa, se está formando un pozo.','Hay agua brotando de la calle cerca de la esquina.'],
+  'Sin agua':['Desde esta mañana no sale agua en toda la cuadra.','Sin agua desde anoche, los vecinos también.'],
+  'Baja presión':['Muy poca presión, no llega al tanque.','La presión baja mucho a la tarde.'],
+  'Agua turbia':['El agua sale marrón desde hace dos días.','Sale con olor y color raro.'],
+  'Desborde':['La cloaca desborda en la esquina, hay olor fuerte.','Desborde en la vereda, llega a la calle.'],
+  'Obstrucción':['La cloaca de la cuadra está tapada.','No drena, se tapa todos los días.'],
+  'Olor':['Olor muy fuerte a cloaca en la cuadra.'],
+  'Tapa rota o faltante':['Falta la tapa de la boca de registro, es peligroso.','Tapa rota en la vereda.'],
+  'Bache':['Bache grande en la calle, ya rompió una rueda.','Pozo en la esquina, peligroso de noche.'],
+  'Calle de tierra en mal estado':['La calle quedó intransitable después de la lluvia.'],
+  'Zanjeo o desagüe pluvial':['El desagüe está tapado y se inunda la esquina.'],
+  'Lámpara apagada':['La luz de la esquina está apagada hace una semana.'],
+  'Poste dañado':['Poste inclinado después del viento.'],
+  'Otro':['Ramas caídas sobre la vereda.']
+};
+
+/* RNG con semilla para que los datos de ejemplo sean siempre iguales */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R = rng(2505);
+const pick = (a,r=R)=>a[Math.floor(r()*a.length)];
+const SUF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let nextNum = 101, casoNum = 1;
+function mkCode(r=R){return `25M-${String(nextNum++).padStart(5,'0')}-${SUF[Math.floor(r()*SUF.length)]}${SUF[Math.floor(r()*SUF.length)]}`}
+function barrioDe(lat,lng){
+  const dy=lat-CENTER[0], dx=lng-CENTER[1];
+  if(Math.abs(dy)<0.0035 && Math.abs(dx)<0.0045) return 'Centro';
+  if(Math.abs(dy)*1.25>Math.abs(dx)) return dy>0?'Barrio Norte':'Barrio Sur';
+  return dx>0?'Barrio Este':'Barrio Oeste';
+}
+function weightedCat(){const x=R();return x<.40?'agua':x<.70?'cloacas':x<.85?'calles':x<.95?'alumbrado':'otro'}
+function telMask(){return '+54 9 299 4•• ••'+String(Math.floor(R()*90)+10)}
+
+const data = [];
+function addSeed(cat,lat,lng,ageH,forceEstado){
+  const sub = pick(CATS[cat].subs);
+  const fecha = new Date(Date.now()-ageH*3600e3);
+  let estado = forceEstado;
+  if(!estado){const x=R(); estado = ageH>24*6 ? (x<.7?'resuelto':x<.9?'encurso':'recibido') : ageH>24 ? (x<.3?'resuelto':x<.7?'encurso':'recibido') : (x<.75?'recibido':'encurso');}
+  const hist=[{t:fecha,e:'recibido',txt:'Reclamo recibido por WhatsApp'}];
+  if(estado!=='recibido') hist.push({t:new Date(+fecha+ (2+R()*20)*3600e3),e:'encurso',txt:'Asignado a '+CUADRILLA[cat]});
+  if(estado==='resuelto') hist.push({t:new Date(+fecha+ (26+R()*80)*3600e3),e:'resuelto',txt:'Trabajo terminado'});
+  data.push({
+    id:'r'+data.length, code:mkCode(), cat, sub, estado, lat, lng, barrio:barrioDe(lat,lng), fecha,
+    desc:pick(DESCS[sub]||['Sin descripción']), fotos:R()<.85?1+Math.floor(R()*3):0, videos:R()<.3?1:0,
+    tel:telMask(), hist, notas:[], casoId:null, demo:false, nuevo:false
+  });
+}
+for(let i=0;i<44;i++){
+  addSeed(weightedCat(), CENTER[0]+(R()-.5)*0.020, CENTER[1]+(R()-.5)*0.026, Math.floor(R()*24*34));
+}
+/* grupos de reclamos cercanos a propósito, para mostrar la detección de duplicados */
+addSeed('agua',-37.76605,-67.71955,20,'recibido');
+addSeed('agua',-37.76585,-67.71920,9,'recibido');
+addSeed('agua',-37.76630,-67.71975,4,'recibido');
+addSeed('cloacas',-37.77290,-67.71215,30,'recibido');
+addSeed('cloacas',-37.77270,-67.71180,12,'recibido');
+
+/* =========================================================
+   Utilidades
+   ========================================================= */
+const $ = s=>document.querySelector(s);
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtWA = t=>esc(t).replace(/\*(.+?)\*/g,'<b>$1</b>').replace(/_(.+?)_/g,'<i>$1</i>');
+const hhmm = (d=new Date())=>d.toTimeString().slice(0,5);
+const fdate = d=>d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})+' '+hhmm(d);
+function rel(d){const m=(Date.now()-d)/60000;if(m<1)return 'recién';if(m<60)return 'hace '+Math.round(m)+' min';const h=m/60;if(h<24)return 'hace '+Math.round(h)+' h';return 'hace '+Math.round(h/24)+' d'}
+const usd = n=>'USD '+n.toFixed(2).replace('.',',');
+function dist(a,b){const R6=6371000,toR=Math.PI/180;const dLat=(b.lat-a.lat)*toR,dLng=(b.lng-a.lng)*toR;const x=Math.sin(dLat/2)**2+Math.cos(a.lat*toR)*Math.cos(b.lat*toR)*Math.sin(dLng/2)**2;return 2*R6*Math.asin(Math.sqrt(x))}
+let toastT;
+function toast(html){const t=$('#toast');t.innerHTML=html;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3600)}
+
+/* Ilustraciones SVG para fotos y videos de ejemplo */
+function photoURI(cat,variant=0){
+  const night = cat==='alumbrado';
+  let sky = night?'#1d2440':'#cfe3f2', ground='#9a9a92', walk='#c9c6bc';
+  let extra='';
+  if(cat==='agua') extra=`<ellipse cx="${150+variant*20}" cy="190" rx="120" ry="30" fill="#4a90c8" opacity=".85"/><ellipse cx="${140+variant*20}" cy="186" rx="70" ry="12" fill="#9fd0f2" opacity=".7"/><path d="M${150+variant*20} 175 q-6 -26 0 -40 q6 14 0 40" fill="#6cb4e6"/><circle cx="${170+variant*20}" cy="150" r="4" fill="#8cc7ee"/><circle cx="${128+variant*20}" cy="158" r="3" fill="#8cc7ee"/>`;
+  if(cat==='cloacas') extra=`<ellipse cx="160" cy="195" rx="110" ry="26" fill="#6b5a3a" opacity=".85"/><ellipse cx="160" cy="185" rx="34" ry="12" fill="#3d3d3d"/><ellipse cx="160" cy="183" rx="28" ry="9" fill="#555"/><path d="M120 150 q10 -20 0 -40 M160 145 q10 -20 0 -40 M200 150 q10 -20 0 -40" stroke="#7d8a5a" stroke-width="3" fill="none" opacity=".6"/>`;
+  if(cat==='calles') extra=`<path d="M70 200 q40 -40 110 -20 q60 10 70 30 q-90 30 -180 -10z" fill="#3b3b38"/><path d="M95 198 q40 -26 90 -14" stroke="#555" stroke-width="3" fill="none"/>`;
+  if(cat==='alumbrado') extra=`<rect x="200" y="40" width="8" height="160" fill="#555"/><path d="M204 42 h-50 v8 h50z" fill="#555"/><ellipse cx="150" cy="54" rx="14" ry="6" fill="#333"/><circle cx="60" cy="40" r="2" fill="#fff"/><circle cx="110" cy="25" r="1.5" fill="#fff"/><circle cx="270" cy="35" r="2" fill="#fff"/>`;
+  if(cat==='otro') extra=`<path d="M80 190 l60 -40 l20 10 l50 -30" stroke="#5b4a2f" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="150" cy="150" r="22" fill="#5c8a3c"/><circle cx="185" cy="135" r="18" fill="#6f9e4a"/>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"><rect width="320" height="240" fill="${sky}"/><rect y="95" width="320" height="30" fill="${night?'#2a2a2a':'#d8d2c4'}"/><rect x="20" y="40" width="80" height="60" fill="${night?'#2c2c34':'#e8e0cf'}"/><rect x="40" y="58" width="18" height="18" fill="${night?'#e8c860':'#9bb7cc'}"/><rect x="230" y="50" width="70" height="50" fill="${night?'#2c2c34':'#ece6d6'}"/><rect y="125" width="320" height="115" fill="${night?'#3a3a3a':ground}"/><rect y="125" width="320" height="22" fill="${night?'#4a4a4a':walk}"/><line x1="0" y1="147" x2="320" y2="147" stroke="#777" stroke-width="2"/>${extra}</svg>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+function mapURI(){
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 120"><rect width="230" height="120" fill="#efe9dc"/><rect x="0" y="0" width="70" height="40" fill="#e3dccb"/><rect x="150" y="70" width="80" height="50" fill="#cfe5c2"/><g stroke="#fff" stroke-width="9"><line x1="0" y1="55" x2="230" y2="55"/><line x1="0" y1="100" x2="230" y2="100"/><line x1="85" y1="0" x2="85" y2="120"/><line x1="160" y1="0" x2="160" y2="120"/><line x1="20" y1="0" x2="20" y2="120"/></g><path d="M115 22 a14 14 0 0 1 14 14 c0 11 -14 26 -14 26 s-14 -15 -14 -26 a14 14 0 0 1 14 -14z" fill="#e5484d"/><circle cx="115" cy="36" r="5" fill="#fff"/></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
+
+/* =========================================================
+   Pestañas
+   ========================================================= */
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+t));
+  if(t==='panel'){ initMap(); setTimeout(()=>{ if(map) map.invalidateSize(); renderPanel(); },60); }
+}
+
+/* =========================================================
+   CHAT
+   ========================================================= */
+const msgs = $('#msgs'), chipsEl = $('#chips'), inp = $('#inp');
+const chat = {step:0, cat:null, sub:null, desc:'', fotos:0, videos:0, demo:null, busy:false, costs:{service:0,utility:0}, list:null};
+
+function scrollDown(){msgs.scrollTop = msgs.scrollHeight}
+function addRow(from, html, cost){
+  const row=document.createElement('div'); row.className='row '+from;
+  const b=document.createElement('div'); b.className='b '+from;
+  const costTag = cost?`<span class="cost ${cost}">${cost} · US$ ${String(RATE[cost]).replace('.',',')}</span>`:'';
+  const ticks = from==='me'?' <span class="ticks">✓✓</span>':'';
+  b.innerHTML = html + `<div class="meta">${costTag}${hhmm()}${ticks}</div>`;
+  row.appendChild(b); msgs.appendChild(row); scrollDown();
+  if(from==='me'){ setTimeout(()=>{const t=b.querySelector('.ticks'); if(t) t.classList.add('read')},900); }
+  return b;
+}
+function addSep(text,info){const d=document.createElement('div');d.className='sep'+(info?' info':'');d.innerHTML=`<span>${esc(text)}</span>`;msgs.appendChild(d);scrollDown()}
+async function botSay(text,{list=null,tpl=null,foot=null,cost='service',delay=1000}={}){
+  chat.busy=true; renderChips(); $('#waStatus').textContent='escribiendo...';
+  const row=document.createElement('div'); row.className='row bot'; row.innerHTML='<div class="typing"><i></i><i></i><i></i></div>';
+  msgs.appendChild(row); scrollDown();
+  await sleep(delay); row.remove();
+  let html='';
+  if(tpl) html+=`<div class="tpl-h">${esc(tpl)}</div>`;
+  html+=fmtWA(text);
+  if(foot) html+=`<div class="tpl-f">${esc(foot)}</div>`;
+  if(list){ html+=`<div class="listbtn">☰ ${esc(list.btn)}</div>`; }
+  const b=addRow('bot',html,cost);
+  if(list){ chat.list=list; list.el=b.querySelector('.listbtn'); list.el.addEventListener('click',()=>openSheet()); }
+  chat.costs[cost]++; updateCost();
+  logLine(`<span class="k">send</span> ${cost==='utility'?'plantilla utility':'mensaje service'} → Cloud API <span class="ok">200</span> · wa_outbox`);
+  $('#waStatus').textContent='Cuenta de empresa';
+  chat.busy=false; renderChips();
+  return b;
+}
+function meText(t){addRow('me',fmtWA(t))}
+function updateCost(){
+  $('#cS').textContent=chat.costs.service; $('#cU').textContent=chat.costs.utility;
+  $('#cT').textContent=usd(chat.costs.service*RATE.service+chat.costs.utility*RATE.utility);
+}
+$('#costToggle').addEventListener('change',e=>$('#screen').classList.toggle('hidecost',!e.target.checked));
+
+/* registro de servidor */
+function logLine(html){const l=$('#log');const d=document.createElement('div');d.innerHTML=`<span class="t">${new Date().toTimeString().slice(0,8)}</span> ${html}`;l.appendChild(d);l.scrollTop=l.scrollHeight}
+function webhookLog(type){logLine(`<span class="k">webhook</span> ${type} → INSERT wa_inbox · responde <span class="ok">200 OK</span> en ${30+Math.floor(Math.random()*25)} ms`)}
+
+/* pasos */
+function setStep(n){ // n: 1..7 actual
+  document.querySelectorAll('#steps li').forEach((li,i)=>{li.classList.toggle('done',i+1<n);li.classList.toggle('now',i+1===n)});
+}
+
+/* hoja de lista */
+function openSheet(){
+  const L=chat.list; if(!L||L.usedUp||chat.busy) return;
+  $('#sheetTitle').textContent=L.title;
+  $('#sheetOpts').innerHTML=L.options.map((o,i)=>`<button class="opt" data-i="${i}"><span class="ic">${o.ic||'•'}</span>${esc(o.label)}<span class="rad"></span></button>`).join('');
+  $('#sheetOpts').querySelectorAll('.opt').forEach(b=>b.addEventListener('click',()=>{closeSheet();const o=L.options[+b.dataset.i];L.usedUp=true;if(L.el)L.el.classList.add('used');L.onPick(o)}));
+  $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
+}
+function closeSheet(){$('#sheet').classList.remove('on');$('#sheetBg').classList.remove('on')}
+$('#sheetBg').addEventListener('click',closeSheet);
+
+/* chips según el paso */
+function chip(label,fn,cls=''){const b=document.createElement('button');b.type='button';b.className='chip '+cls;b.textContent=label;b.disabled=chat.busy;b.addEventListener('click',()=>{if(!chat.busy)fn()});chipsEl.appendChild(b);return b}
+function renderChips(){
+  chipsEl.innerHTML='';
+  const s=chat.step;
+  if(s===0){ chip('Hola, quiero hacer un reclamo',()=>userSays('Hola, quiero hacer un reclamo')); inp.placeholder='Escribí para empezar'; }
+  if(s===1){ chip('☰ Ver categorías',openSheet); inp.placeholder='Elegí de la lista'; }
+  if(s===2){ chip('☰ Ver opciones',openSheet); inp.placeholder='Elegí de la lista'; }
+  if(s===3){
+    const d=chip('📝 Descripción',()=>userSays(pick(DESCS[chat.sub]||['Hay un problema en la cuadra.'],Math.random)), chat.desc?'done':'');
+    chip('📷 Foto',sendPhoto, chat.fotos?'done':'');
+    chip('🎥 Video corto',sendVideo, chat.videos?'done':'');
+    chip('📍 Ubicación',sendLocation);
+    inp.placeholder='Contá qué pasa...';
+  }
+  if(s>=4 && chat.demo){
+    chip('🔎 Consultar '+chat.demo.code,()=>userSays(chat.demo.code));
+    if(chat.demo.estado==='recibido') chip('⏩ Municipio: pasar a En curso',()=>cambiarEstado(chat.demo,'encurso','chat'),'sim');
+    else if(chat.demo.estado==='encurso') chip('⏩ Municipio: marcar Resuelto',()=>cambiarEstado(chat.demo,'resuelto','chat'),'sim');
+    chip('🗺️ Verlo en el panel',()=>{showTab('panel');setTimeout(()=>abrir(chat.demo.id),400)},'sim');
+    if(chat.demo.estado==='resuelto') chip('🔄 Reiniciar demo',resetChat);
+    inp.placeholder='Escribí tu código para consultar';
+  }
+}
+
+/* entrada de texto */
+$('#form').addEventListener('submit',e=>{e.preventDefault();const t=inp.value.trim();if(!t||chat.busy)return;inp.value='';userSays(t)});
+
+async function userSays(t){
+  if(chat.busy) return;
+  meText(t); webhookLog('text');
+  const codeRe=/25M-\d{5}-[A-Z0-9]{2}/i;
+  if(chat.step===0){ await bienvenida(); return; }
+  if(codeRe.test(t)){ await consultar(t.match(codeRe)[0].toUpperCase()); return; }
+  if(chat.step===1||chat.step===2){ await botSay('Elegí una opción tocando el botón de la lista 👇',{list:{...chat.list,usedUp:false}}); return; }
+  if(chat.step===3){ chat.desc=(chat.desc?chat.desc+' ':'')+t; logLine('<span class="dim">cron: texto agregado al borrador del reclamo (el bot no responde)</span>'); renderChips(); return; }
+  await botSay('Para consultar un reclamo escribí tu código, por ejemplo *25M-00123-K7*. Para un reclamo nuevo escribí *NUEVO*.');
+}
+
+async function bienvenida(){
+  setStep(1);
+  logLine('<span class="k">cron</span> reclamos:procesar · nueva sesión en wa_sesiones (paso: categoria)');
+  await botSay('¡Hola! 👋 Soy el asistente de reclamos de la *Municipalidad de La Ciudad*.\n\nTus datos se usan solo para gestionar tu reclamo (Ley 25.326). Al continuar, aceptás estas condiciones.\n\n¿Sobre qué es tu reclamo?',{
+    delay:1300,
+    list:{btn:'Ver categorías',title:'Categorías',options:Object.entries(CATS).map(([k,c])=>({k,label:c.n,ic:c.ic})),onPick:o=>elegirCat(o)}
+  });
+  chat.step=1; renderChips();
+}
+async function elegirCat(o){
+  chat.cat=o.k; addRow('me',`<b>${esc(o.label)}</b>`); webhookLog('interactive.list_reply');
+  setStep(2);
+  if(CATS[o.k].subs.length===1){ chat.sub=CATS[o.k].subs[0]; await pedirDetalle(); return; }
+  await botSay(`Elegiste *${CATS[o.k].n}* ${CATS[o.k].ic}. ¿Qué está pasando?`,{
+    list:{btn:'Ver opciones',title:CATS[o.k].n,options:CATS[o.k].subs.map(s=>({label:s,ic:'•'})),onPick:p=>elegirSub(p)}
+  });
+  chat.step=2; renderChips();
+}
+async function elegirSub(p){
+  chat.sub=p.label; addRow('me',`<b>${esc(p.label)}</b>`); webhookLog('interactive.list_reply');
+  await pedirDetalle();
+}
+async function pedirDetalle(){
+  setStep(3);
+  await botSay('Contanos brevemente qué pasa y mandá *fotos* o un *video corto* 📷🎥\n\nCuando termines, *compartí tu ubicación* 📍 (o escribí la dirección).');
+  chat.step=3; renderChips();
+}
+async function sendPhoto(){
+  chat.fotos++; renderChips();
+  const v=chat.fotos-1;
+  const b=addRow('me',`<div class="media"><img src="${photoURI(chat.cat,v%3)}" alt="foto"><div class="up"><div class="spinner"></div></div></div>`);
+  webhookLog('image (media_id)');
+  await sleep(900); b.querySelector('.up').classList.add('done');
+  const kb=180+Math.floor(Math.random()*220);
+  logLine(`<span class="k">cron</span> GET media → descarga ${kb} KB → storage/reclamos/2026/12/ · <span class="ok">GD miniatura 320px</span>`);
+  renderChips();
+}
+async function sendVideo(){
+  chat.videos++; renderChips();
+  const b=addRow('me',`<div class="media"><img src="${photoURI(chat.cat,2)}" alt="video" style="filter:brightness(.8)"><div class="play"><i>▶</i></div><span class="dur">🎥 0:18</span><div class="up"><div class="spinner"></div></div></div>`);
+  webhookLog('video (media_id)');
+  await sleep(1500); b.querySelector('.up').classList.add('done');
+  logLine(`<span class="k">cron</span> GET media → descarga 3,8 MB mp4 (H.264) → storage · <span class="ok">sin transcodificar</span>, miniatura la genera el navegador`);
+  renderChips();
+}
+async function sendLocation(){
+  if(chat.busy) return;
+  chat.step=3.5; chipsEl.innerHTML='';
+  addRow('me',`<div class="media"><img src="${mapURI()}" alt="mapa"></div><div class="locname">📍 Ubicación actual<small>Precisión: 8 m</small></div>`);
+  webhookLog('location (lat, lng)');
+  setStep(4);
+  await sleep(500);
+  crearDemo();
+  setStep(5);
+  const adj=[];
+  if(chat.fotos) adj.push(chat.fotos+(chat.fotos>1?' fotos':' foto'));
+  if(chat.videos) adj.push(chat.videos+' video');
+  await botSay(`✅ ¡Listo! Registramos tu reclamo.\n\n*Código: ${chat.demo.code}*\nCategoría: ${CATS[chat.cat].n} · ${chat.sub}\nUbicación: recibida\nAdjuntos: ${adj.length?adj.join(', '):'ninguno'}\n\nTe vamos a avisar por acá cuando cambie el estado. Para consultar, escribí tu código cuando quieras.`,{delay:1500});
+  chat.step=4; setStep(6); renderChips();
+  $('#tabBadge').classList.add('on');
+}
+function crearDemo(){
+  const lat=-37.76620, lng=-67.71935;
+  const r={id:'demo', code:mkCode(Math.random), cat:chat.cat, sub:chat.sub, estado:'recibido', lat, lng, barrio:barrioDe(lat,lng), fecha:new Date(),
+    desc:chat.desc||'(Sin descripción. Ver adjuntos.)', fotos:chat.fotos, videos:chat.videos, tel:'+54 9 299 4•• ••37',
+    hist:[{t:new Date(),e:'recibido',txt:'Reclamo recibido por WhatsApp'}], notas:[], casoId:null, demo:true, nuevo:true};
+  data.unshift(r); chat.demo=r;
+  logLine(`<span class="k">db</span> INSERT reclamos <span class="ok">${r.code}</span> · ${r.fotos} foto(s), ${r.videos} video(s), lat/lng guardados`);
+  const near=data.filter(x=>x!==r&&x.cat===r.cat&&x.estado!=='resuelto'&&dist(x,r)<=120);
+  if(near.length) logLine(`<span class="k">panel</span> posible duplicado: ${near.length} reclamo(s) de ${CATS[r.cat].n} a menos de 120 m`);
+  renderPanel();
+}
+async function consultar(code){
+  setStep(6);
+  const r=data.find(x=>x.code===code);
+  logLine(`<span class="k">db</span> SELECT reclamos WHERE codigo='${esc(code)}'`);
+  if(!r){ await botSay(`No encontramos el código *${code}*. Revisá que esté bien escrito.`); return; }
+  const last=r.hist[r.hist.length-1];
+  await botSay(`📋 *${r.code}*\nEstado: ${ESTADOS[r.estado].ic} *${ESTADOS[r.estado].n}*\nCategoría: ${CATS[r.cat].n} · ${r.sub}\nÁrea: Obras y Servicios Públicos\nÚltima novedad: ${last.txt} (${fdate(last.t)})`);
+  if(chat.step>=4) setStep(r.estado==='recibido'?6:7);
+  renderChips();
+}
+async function avisoChat(r,estado,sepText){
+  addSep(sepText);
+  if(estado==='encurso'){
+    await botSay(`Tu reclamo *${r.code}* está *En curso* 🟡\n${CUADRILLA[r.cat]} ya fue asignada y va a pasar por el lugar.`,{tpl:'Actualización de tu reclamo',foot:'Municipalidad de La Ciudad · Obras y Servicios Públicos',cost:'utility',delay:1100});
+  } else if(estado==='resuelto'){
+    await botSay(`Tu reclamo *${r.code}* fue *Resuelto* ✅\nGracias por avisar. Si el problema sigue, respondé *REABRIR*.`,{tpl:'Actualización de tu reclamo',foot:'Municipalidad de La Ciudad · Obras y Servicios Públicos',cost:'utility',delay:1100});
+  } else {
+    await botSay(`Tu reclamo *${r.code}* volvió a estado *Recibido*.`,{tpl:'Actualización de tu reclamo',cost:'utility'});
+  }
+  setStep(7); renderChips();
+}
+function resetChat(){
+  const i=data.findIndex(x=>x.demo); if(i>=0) data.splice(i,1);
+  Object.assign(chat,{step:0,cat:null,sub:null,desc:'',fotos:0,videos:0,demo:null,busy:false,costs:{service:0,utility:0},list:null});
+  msgs.innerHTML=''; $('#log').innerHTML=''; updateCost(); setStep(0); $('#tabBadge').classList.remove('on');
+  introChat(); renderPanel();
+}
+function introChat(){
+  addSep('HOY');
+  addSep('Los mensajes de esta empresa usan un servicio seguro de Meta. Demo con datos ficticios.',true);
+  logLine('<span class="dim">esperando mensajes del vecino...</span>');
+  renderChips();
+}
+
+/* =========================================================
+   PANEL
+   ========================================================= */
+const F={cats:new Set(Object.keys(CATS)),estados:new Set(Object.keys(ESTADOS)),barrio:'',dias:30,media:false,q:''};
+let groupBy='', cercanos=false, map=null, cluster=null, dupLayer=null, markers={};
+
+function buildFilters(){
+  $('#fCats').innerHTML=Object.entries(CATS).map(([k,c])=>`<label class="ck"><input type="checkbox" data-cat="${k}" checked><span class="dot" style="background:${c.c}"></span>${c.n}<span class="cnt" id="cc-${k}"></span></label>`).join('');
+  $('#fEst').innerHTML=Object.entries(ESTADOS).map(([k,e])=>`<label class="ck"><input type="checkbox" data-est="${k}" checked><span class="dot" style="background:${e.c}"></span>${e.n}<span class="cnt" id="ce-${k}"></span></label>`).join('');
+  $('#fBarrio').innerHTML+=BARRIOS.map(b=>`<option>${b}</option>`).join('');
+  $('#fCats').addEventListener('change',e=>{const k=e.target.dataset.cat;e.target.checked?F.cats.add(k):F.cats.delete(k);renderPanel()});
+  $('#fEst').addEventListener('change',e=>{const k=e.target.dataset.est;e.target.checked?F.estados.add(k):F.estados.delete(k);renderPanel()});
+  $('#fBarrio').addEventListener('change',e=>{F.barrio=e.target.value;renderPanel()});
+  $('#fDias').addEventListener('change',e=>{F.dias=+e.target.value;renderPanel()});
+  $('#fMedia').addEventListener('change',e=>{F.media=e.target.checked;renderPanel()});
+  $('#fq').addEventListener('input',e=>{F.q=e.target.value;renderPanel()});
+  $('#groupBy').addEventListener('change',e=>{groupBy=e.target.value;renderPanel()});
+  $('#btnNear').addEventListener('click',()=>{cercanos=!cercanos;$('#btnNear').classList.toggle('on',cercanos);renderPanel()});
+  $('#btnCsv').addEventListener('click',exportCSV);
+  $('#legend').innerHTML=Object.values(CATS).map(c=>`<span><i style="background:${c.c}"></i>${c.n}</span>`).join('')+'<hr style="border:0;border-top:1px solid #eee;margin:3px 0">'+Object.values(ESTADOS).map(e=>`<span><i class="ring" style="border-color:${e.c}"></i>${e.n}</span>`).join('');
+}
+function filtrados(){
+  const lim=F.dias?Date.now()-F.dias*864e5:0, q=F.q.trim().toLowerCase();
+  return data.filter(r=>F.cats.has(r.cat)&&F.estados.has(r.estado)&&(!F.barrio||r.barrio===F.barrio)&&(+r.fecha>=lim)&&(!F.media||r.fotos+r.videos>0)&&(!q||(r.code+' '+r.desc+' '+r.sub+' '+r.barrio).toLowerCase().includes(q))).sort((a,b)=>b.fecha-a.fecha);
+}
+function gruposCercanos(lista){
+  const open=lista.filter(r=>r.estado!=='resuelto'&&!r.casoId), used=new Set(), gs=[];
+  open.forEach(a=>{ if(used.has(a.id))return; const g=[a];
+    open.forEach(b=>{ if(b!==a&&!used.has(b.id)&&b.cat===a.cat&&g.some(x=>dist(x,b)<=120)) g.push(b) });
+    if(g.length>1){g.forEach(x=>used.add(x.id));gs.push(g)} });
+  return gs;
+}
+function initMap(){
+  if(map||typeof L==='undefined'){ if(typeof L==='undefined'&&!$('#map').dataset.fb){$('#map').outerHTML='<div class="mapfallback" id="map" data-fb="1">No se pudo cargar el mapa (se necesita conexión a internet para Leaflet y OpenStreetMap).<br>La lista y los filtros funcionan igual.</div>'} return; }
+  map=L.map('map',{zoomControl:true}).setView(CENTER,15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  cluster = L.markerClusterGroup ? L.markerClusterGroup({maxClusterRadius:38,showCoverageOnHover:false}) : L.layerGroup();
+  map.addLayer(cluster);
+  dupLayer=L.layerGroup().addTo(map);
+}
+function popupHTML(r){
+  return `<div class="pp"><b>${r.code}</b><br>${CATS[r.cat].ic} ${CATS[r.cat].n} · ${esc(r.sub)}<br><span class="est" style="--e:${ESTADOS[r.estado].c}">${ESTADOS[r.estado].n}</span> <small>${rel(r.fecha)}</small><br><button class="btn" onclick="abrir('${r.id}')">Ver ficha</button></div>`;
+}
+function renderMap(lista){
+  if(!map) return;
+  cluster.clearLayers(); dupLayer.clearLayers(); markers={};
+  lista.forEach(r=>{
+    const ic=L.divIcon({className:'',html:`<div class="pin${r.nuevo?' nuevo':''}" style="--c:${CATS[r.cat].c};--e:${ESTADOS[r.estado].c}"></div>`,iconSize:[20,20],iconAnchor:[10,10],popupAnchor:[0,-10]});
+    const m=L.marker([r.lat,r.lng],{icon:ic}).bindPopup(popupHTML(r));
+    markers[r.id]=m; cluster.addLayer(m);
+  });
+  if(cercanos){
+    gruposCercanos(lista).forEach(g=>{
+      const lat=g.reduce((s,x)=>s+x.lat,0)/g.length, lng=g.reduce((s,x)=>s+x.lng,0)/g.length;
+      L.circle([lat,lng],{radius:110,color:'#e5484d',weight:2,dashArray:'6 6',fillColor:'#e5484d',fillOpacity:.08}).bindTooltip(`${g.length} reclamos de ${CATS[g[0].cat].n}`).addTo(dupLayer);
+    });
+  }
+}
+function itemHTML(r){
+  const c=CATS[r.cat], e=ESTADOS[r.estado];
+  return `<div class="item${r.nuevo?' nuevo':''}" style="--c:${c.c}" data-id="${r.id}">
+    <div>
+      <div class="t1">${r.code} ${r.nuevo?'<span class="mini new">NUEVO</span>':''} ${r.casoId?`<span class="mini caso">${r.casoId}</span>`:''}</div>
+      <div class="t2">${c.ic} ${c.n} · ${esc(r.sub)}: ${esc(r.desc)}</div>
+      <div class="t3"><span>📍 ${r.barrio}</span><span>🕒 ${rel(r.fecha)}</span>${r.fotos?`<span>📷 ${r.fotos}</span>`:''}${r.videos?`<span>🎥 ${r.videos}</span>`:''}<span>👷 ${CUADRILLA[r.cat]}</span></div>
+    </div>
+    <div class="right"><span class="est" style="--e:${e.c}">${e.n}</span></div>
+  </div>`;
+}
+function renderList(lista){
+  let html='';
+  if(cercanos){
+    const gs=gruposCercanos(lista);
+    html+=`<div class="dups"><h4>📍 Posibles duplicados (${gs.length})</h4>${gs.length?gs.map((g,i)=>`<div class="dup"><span class="mini" style="background:${CATS[g[0].cat].c};color:#fff">${CATS[g[0].cat].n}</span><span class="codes">${g.length} reclamos a menos de 120 m: ${g.map(x=>x.code).join(', ')}</span><button class="btn gold" data-unir="${g.map(x=>x.id).join(',')}">Unir en un caso</button></div>`).join(''):'<div style="color:#6b5600;font-size:13px">No hay reclamos abiertos cercanos de la misma categoría.</div>'}</div>`;
+  }
+  if(!lista.length){ html+='<div class="empty">No hay reclamos con estos filtros.</div>'; }
+  else if(!groupBy){ html+=lista.map(itemHTML).join(''); }
+  else{
+    const key=r=>groupBy==='cat'?CATS[r.cat].n:groupBy==='estado'?ESTADOS[r.estado].n:groupBy==='barrio'?r.barrio:groupBy==='cuadrilla'?CUADRILLA[r.cat]:(r.casoId||'Sin caso');
+    const col=r=>groupBy==='cat'?CATS[r.cat].c:groupBy==='estado'?ESTADOS[r.estado].c:'#111';
+    const g={}; lista.forEach(r=>{(g[key(r)]=g[key(r)]||[]).push(r)});
+    const max=Math.max(...Object.values(g).map(a=>a.length));
+    Object.entries(g).sort((a,b)=>b[1].length-a[1].length).forEach(([k,arr])=>{
+      html+=`<div class="ghead" style="--c:${col(arr[0])}">${esc(k)} <span class="gc">${arr.length}</span><span class="bar"><i style="width:${arr.length/max*100}%"></i></span></div>`+arr.map(itemHTML).join('');
+    });
+  }
+  $('#list').innerHTML=html;
+  $('#list').querySelectorAll('.item').forEach(el=>el.addEventListener('click',()=>abrir(el.dataset.id)));
+  $('#list').querySelectorAll('[data-unir]').forEach(b=>b.addEventListener('click',()=>unirCaso(b.dataset.unir.split(','))));
+}
+function renderPanel(){
+  const lista=filtrados();
+  const base=data.filter(r=>!F.dias||+r.fecha>=Date.now()-F.dias*864e5);
+  $('#kR').textContent=base.filter(r=>r.estado==='recibido').length;
+  $('#kE').textContent=base.filter(r=>r.estado==='encurso').length;
+  $('#kO').textContent=base.filter(r=>r.estado==='resuelto').length;
+  $('#kD').textContent=gruposCercanos(base).length;
+  Object.keys(CATS).forEach(k=>{const el=$('#cc-'+k); if(el) el.textContent=base.filter(r=>r.cat===k).length});
+  Object.keys(ESTADOS).forEach(k=>{const el=$('#ce-'+k); if(el) el.textContent=base.filter(r=>r.estado===k).length});
+  $('#countLbl').textContent=lista.length+' reclamo'+(lista.length===1?'':'s');
+  renderMap(lista); renderList(lista);
+}
+function unirCaso(ids){
+  const id='CASO-'+String(casoNum++).padStart(2,'0');
+  ids.forEach(i=>{const r=data.find(x=>x.id===i); if(r){r.casoId=id; r.hist.push({t:new Date(),e:r.estado,txt:'Unido a '+id})}});
+  toast(`<b>${id}</b> creado con ${ids.length} reclamos. Cuando cambies su estado se avisa a los ${ids.length} vecinos.`);
+  renderPanel();
+}
+
+/* ficha */
+window.abrir=function(id){
+  const r=data.find(x=>x.id===id); if(!r) return;
+  if(r.nuevo){ r.nuevo=false; $('#tabBadge').classList.remove('on'); setTimeout(renderPanel,50); }
+  if(map&&markers[id]){ map.flyTo([r.lat,r.lng],17,{duration:.6}); }
+  const c=CATS[r.cat], e=ESTADOS[r.estado];
+  const miembros=r.casoId?data.filter(x=>x.casoId===r.casoId):[r];
+  let thumbs='';
+  for(let i=0;i<r.fotos;i++) thumbs+=`<div class="th" data-lb="foto" data-v="${i}"><img src="${photoURI(r.cat,i%3)}" alt=""></div>`;
+  for(let i=0;i<r.videos;i++) thumbs+=`<div class="th" data-lb="video"><img src="${photoURI(r.cat,2)}" alt="" style="filter:brightness(.75)"><div class="pl">▶</div></div>`;
+  $('#drawer').innerHTML=`
+    <div class="dh"><b>${r.code}</b><span class="est" style="--e:${e.c}">${e.n}</span>${r.casoId?`<span class="mini caso">${r.casoId}</span>`:''}<button class="x" id="dClose">✕</button></div>
+    <div class="db">
+      <h5>Datos</h5>
+      <div class="kv">
+        <span>Categoría</span><div>${c.ic} ${c.n} · ${esc(r.sub)}</div>
+        <span>Barrio</span><div>${r.barrio}</div>
+        <span>Fecha</span><div>${fdate(r.fecha)} (${rel(r.fecha)})</div>
+        <span>Vecino</span><div>${r.tel}</div>
+        <span>Cuadrilla</span><div>${CUADRILLA[r.cat]}</div>
+        <span>Ubicación</span><div>${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}</div>
+      </div>
+      <h5>Descripción</h5><div class="desc">${esc(r.desc)}</div>
+      <h5>Adjuntos</h5>${thumbs?`<div class="thumbs">${thumbs}</div>`:'<div style="color:var(--muted)">Sin adjuntos</div>'}
+      ${r.casoId?`<h5>Reclamos del ${r.casoId}</h5><div style="font-size:13px;line-height:1.6">${miembros.map(m=>`${m.code} · ${m.barrio} · ${rel(m.fecha)}`).join('<br>')}</div>`:''}
+      <h5>Historial</h5>
+      <ul class="hist">${r.hist.map(h=>`<li style="--e:${ESTADOS[h.e].c}"><b>${ESTADOS[h.e].n}</b> · ${esc(h.txt)}<small>${fdate(h.t)}</small></li>`).join('')}</ul>
+      <h5>Notas internas (el vecino no las ve)</h5>
+      <div id="notas">${r.notas.map(n=>`<div class="nota">${esc(n.txt)}<small>${fdate(n.t)} · Operador</small></div>`).join('')}</div>
+      <textarea class="fin" id="notaTxt" placeholder="Ej: hay que cortar el agua de la cuadra, avisar a los vecinos"></textarea>
+      <button class="btn" id="notaAdd" style="margin-top:6px">Agregar nota</button>
+    </div>
+    <div class="df">
+      ${miembros.length>1?`<div class="casonote">Este reclamo es parte del ${r.casoId}: el cambio de estado se aplica a los ${miembros.length} reclamos y avisa a los ${miembros.length} vecinos.</div>`:''}
+      <div class="r">
+        <select class="fsel" id="estSel">${Object.entries(ESTADOS).map(([k,x])=>`<option value="${k}" ${k===r.estado?'selected':''}>${x.n}</option>`).join('')}</select>
+        <button class="btn green" id="estSave">Guardar y avisar por WhatsApp</button>
+      </div>
+    </div>`;
+  $('#drawer').classList.add('on'); $('#drawerBg').classList.add('on');
+  $('#dClose').onclick=cerrarDrawer;
+  $('#notaAdd').onclick=()=>{const t=$('#notaTxt').value.trim(); if(!t)return; r.notas.push({t:new Date(),txt:t}); abrir(r.id)};
+  $('#estSave').onclick=()=>{const v=$('#estSel').value; if(v===r.estado){toast('El reclamo ya está en ese estado.');return} cambiarEstado(r,v,'panel'); abrir(r.id)};
+  $('#drawer').querySelectorAll('.th').forEach(t=>t.onclick=()=>{
+    $('#lbImg').src=t.querySelector('img').src;
+    $('#lbTxt').textContent=t.dataset.lb==='video'?'Video 0:18 · se guarda tal cual llega y se reproduce con <video> en el navegador, sin ffmpeg':'Foto original · miniatura generada con GD al recibirla';
+    $('#lightbox').classList.add('on');
+  });
+};
+function cerrarDrawer(){$('#drawer').classList.remove('on');$('#drawerBg').classList.remove('on')}
+$('#drawerBg').addEventListener('click',cerrarDrawer);
+$('#lightbox').addEventListener('click',()=>$('#lightbox').classList.remove('on'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){cerrarDrawer();$('#lightbox').classList.remove('on');closeSheet()}});
+
+/* cambio de estado compartido por chat y panel */
+function cambiarEstado(r,estado,origen){
+  const miembros=r.casoId?data.filter(x=>x.casoId===r.casoId):[r];
+  const txt=estado==='encurso'?'Asignado a '+CUADRILLA[r.cat]:estado==='resuelto'?'Trabajo terminado':'Vuelto a recibido';
+  miembros.forEach(m=>{m.estado=estado; m.hist.push({t:new Date(),e:estado,txt})});
+  const n=miembros.length;
+  const demoIn=miembros.find(m=>m.demo);
+  if(origen==='panel') toast(`Estado: <b>${ESTADOS[estado].n}</b> · aviso enviado por WhatsApp a ${n} vecino${n>1?'s':''} (plantilla utility · USD ${(n*RATE.utility).toFixed(4).replace('.',',')})`);
+  if(demoIn){
+    const sep = origen==='chat' ? (estado==='encurso'?'AL DÍA SIGUIENTE':'3 DÍAS DESPUÉS') : 'DESDE EL PANEL MUNICIPAL';
+    logLine(`<span class="k">panel</span> UPDATE reclamos SET estado='${estado}' · ${n} reclamo(s) · encola plantilla utility`);
+    avisoChat(demoIn,estado,sep);
+  }
+  renderPanel(); renderChips();
+}
+
+/* exportar */
+function exportCSV(){
+  const rows=[['Codigo','Fecha','Categoria','Subcategoria','Estado','Barrio','Cuadrilla','Caso','Fotos','Videos','Lat','Lng','Descripcion']];
+  filtrados().forEach(r=>rows.push([r.code,fdate(r.fecha),CATS[r.cat].n,r.sub,ESTADOS[r.estado].n,r.barrio,CUADRILLA[r.cat],r.casoId||'',r.fotos,r.videos,r.lat.toFixed(5),r.lng.toFixed(5),r.desc]));
+  const csv='﻿'+rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download='reclamos-25demayo.csv'; a.click();
+  toast('Exportados <b>'+(rows.length-1)+'</b> reclamos con los filtros aplicados.');
+}
+
+/* arranque */
+buildFilters();
+introChat();
+setStep(0);
+</script>
+</body>
+</html>
