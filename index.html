@@ -405,6 +405,8 @@ footer.sig img{height:34px;width:auto;display:inline-block}
   <a href="https://jeanphillippe.com" target="_blank" rel="noopener"><img src="https://jeanphillippe.com/madeby-light.png" alt="Hecho en La Pampa por Jean Phillippe Studio"></a>
 </footer>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
 /* =========================================================
    Datos base
@@ -652,7 +654,7 @@ async function elegirSub(p){
 }
 async function pedirDetalle(){
   setStep(3);
-  await botSay('Contanos brevemente qué pasa y mandá *fotos* o un *video corto* 📷🎥\n\nCuando termines, *compartí tu ubicación* 📍 (o escribí la dirección).');
+  await botSay('Contanos brevemente qué pasa, si queres podés enviar *fotos* o un *video corto* 📷🎥\n\nCuando termines, *compartí tu ubicación* 📍 (o escribí la dirección).');
   chat.step=3; renderChips();
 }
 async function sendPhoto(){
